@@ -34,6 +34,7 @@ TokensWidget.exe
 | `TokensWidget.cs` | Lectura incremental de transcripts, límites del plan, widget dibujado a mano (Moderno y Clásico), bandeja, instancia única |
 | `Ajustes.cs` | Ventana de Ajustes con el mismo diseño que la del widget principal: oscura, barra lateral con búsqueda, interruptores, segmentados, rueda de color con barra de brillo, hex y RGB, favoritos |
 | `Config.cs` | Ajustes, permisos, temas e inicio con Windows |
+| `Barra.cs` | Modo barra de tareas: la tira junto al reloj y el widget como tarjeta |
 | `instalar.cmd` / `instalar.ps1` | Instalador y desinstalador para el usuario actual |
 
 Funciones:
@@ -42,6 +43,32 @@ Funciones:
 - **Cabecera:** fijar, minimizar, ocultar en la bandeja (si está fijado pregunta antes de soltarlo) y la rueda de Ajustes.
 - **Abrirlo de nuevo** lo trae al frente. **Abrir al iniciar sesión** usa `HKCU\...\Run` con `--startup`, que respeta si lo dejaste oculto, y lo aprueba en Aplicaciones de inicio de Windows. El interruptor solo aparece activo si Windows de verdad lo va a abrir; si lo desactivas en Configuración, se ve apagado.
 - **Revocar** borra permisos y cachés del clon.
+
+## Modo barra de tareas
+
+Inspirado en [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor): en vez de la ventana flotante, una tira dentro de la barra de tareas, a la izquierda del área de notificación:
+
+```
+[icono]  5h   ▬▬▬──  28%
+         Sem  ▬▬▬▬─  83%
+```
+
+- Muestra el plan de 5 horas y el semanal, con el color del nivel. Sin permiso de plan, los tokens de hoy y de la semana.
+- **Pasar el mouse** abre el widget completo como tarjeta sobre la tira; se cierra al salir.
+- **Clic** la deja abierta hasta hacer clic afuera. **Clic derecho** abre el menú.
+- Sigue el modo claro u oscuro de la barra y su DPI.
+- Se aparta con una app a pantalla completa y mientras la barra se oculta sola.
+- Si Explorer se reinicia, se vuelve a crear sobre la barra nueva.
+- Si no encuentra dónde ponerse durante 3 s, vuelve el ícono de la bandeja.
+
+Se activa con clic derecho › **Mostrar en la barra de tareas**, o en Ajustes › Ventana. Se guarda como `"taskbar": true` en `settings.json`.
+
+**Cómo funciona:** es una ventana con transparencia por píxel (`UpdateLayeredWindow`), cuya dueña es `Shell_TrayWnd`, ubicada a la izquierda de `TrayNotifyWnd`. Es la misma técnica que BatteryHub, reimplementada en C# sin usar su código (BatteryHub es GPL-3.0). Revisa su posición cada 250 ms sin volver a medir texto: en reposo gasta unos 16 ms de CPU cada 30 s.
+
+**Pendiente:**
+- Solo aparece en la barra del monitor principal.
+- No se probó con un reinicio de Explorer, una barra vertical (Windows 10) ni barras modificadas (StartAllBack, ExplorerPatcher, Start11).
+- En Windows 10, si hay muchas ventanas abiertas, la tira puede tapar los últimos botones de la barra.
 
 ## Cómo cuenta (validado el 2026-10-29)
 
@@ -67,7 +94,7 @@ Escribe los totales crudos por día y por semana y el contexto de la sesión, pa
 | Archivo | Contenido |
 |---|---|
 | `consent.json` | Permisos |
-| `settings.json` | Apariencia y ventana |
+| `settings.json` | Apariencia, ventana y modo barra de tareas |
 | `plan-cache.json` | % del plan, sin el token |
 | `usage-cache-csharp.bin` | Contadores ya leídos de cada transcript |
 
