@@ -77,8 +77,6 @@ namespace TokensWidget
         bool enabled, shown, hovered, dark, dirty = true, available = true;
         int failTicks;
         Rectangle bounds, barRect;
-        Bitmap logo;
-        int logoSize;
 
         public event Action Clicked, RightClicked, HoverStarted, AvailabilityChanged;
 
@@ -258,12 +256,16 @@ namespace TokensWidget
                 return measured = Layout(g, vertical, null);
         }
 
+        // Tiempo que queda de la sesión de 5 h (ej. "4h 29m"), a la izquierda; sin plan no hay.
+        string Time() { return view == null || string.IsNullOrEmpty(view.StripTime) ? null : view.StripTime; }
+
         // Mide y dibuja con el mismo código (g de medición si target es null).
         Size Layout(Graphics g, bool vertical, Graphics target)
         {
             int barH = barRect.IsEmpty ? Px(48) : (vertical ? barRect.Width : barRect.Height);
-            int pad = Px(8), iconSz = Px(16), rowH = Px(16), meterW = Px(28), meterH = Math.Max(3, Px(4));
+            int pad = Px(8), rowH = Px(16), meterW = Px(28), meterH = Math.Max(3, Px(4)), sep = Px(10);
             var lines = Lines();
+            var time = Time();
             using (var f = new Font(FontFamilyName, 12f * host.DpiScale, GraphicsUnit.Pixel))
             using (var fb = new Font(FontFamilyName, 12f * host.DpiScale, FontStyle.Bold, GraphicsUnit.Pixel))
             {
@@ -275,15 +277,16 @@ namespace TokensWidget
                     valueW = Math.Max(valueW, g.MeasureString(l.Pct ?? "", fb, PointF.Empty, fmt).Width);
                 }
                 int lw = (int)Math.Ceiling(labelW), vw = (int)Math.Ceiling(valueW);
+                int tw = time == null ? 0 : (int)Math.Ceiling(g.MeasureString(time, fb, PointF.Empty, fmt).Width);
                 Size size;
                 if (vertical)
                 {
-                    // Barra vertical: columna con el ícono arriba y una línea por periodo, sin medidores.
-                    int w = Math.Min(barH - Px(4), Math.Max(lw, vw) + 2 * Px(4));
-                    size = new Size(Math.Max(Px(24), w), pad + iconSz + Px(4) + lines.Count * 2 * rowH + pad / 2);
+                    // Barra vertical: columna con el tiempo de la sesión arriba y una línea por periodo, sin medidores.
+                    int w = Math.Min(barH - Px(4), Math.Max(tw, Math.Max(lw, vw)) + 2 * Px(4));
+                    size = new Size(Math.Max(Px(24), w), pad + (time == null ? 0 : rowH + Px(4)) + lines.Count * 2 * rowH + pad / 2);
                 }
                 else
-                    size = new Size(pad + iconSz + Px(8) + lw + Px(6) + meterW + Px(6) + vw + pad, barH);
+                    size = new Size(pad + (time == null ? 0 : tw + sep) + lw + Px(6) + meterW + Px(6) + vw + pad, barH);
                 if (target == null) return size;
 
                 Color fg = dark ? Color.White : Color.FromArgb(0x1C, 0x1C, 0x1C);
@@ -296,15 +299,18 @@ namespace TokensWidget
                     using (var path = Round(new Rectangle(0, Px(4), size.Width, size.Height - Px(8)), Px(4)))
                         target.FillPath(hb, path);
 
-                var icon = Logo(iconSz);
                 using (var fgB = new SolidBrush(fg))
                 using (var dimB = new SolidBrush(dim))
                 {
                     if (vertical)
                     {
-                        if (icon != null) target.DrawImage(icon, (size.Width - iconSz) / 2, pad, iconSz, iconSz);
-                        int y = pad + iconSz + Px(4);
                         var center = new StringFormat(fmt) { Alignment = StringAlignment.Center };
+                        int y = pad;
+                        if (time != null)
+                        {
+                            target.DrawString(time, fb, fgB, new RectangleF(0, y, size.Width, rowH), center);
+                            y += rowH + Px(4);
+                        }
                         foreach (var l in lines)
                         {
                             target.DrawString(l.Label ?? "", f, dimB, new RectangleF(0, y, size.Width, rowH), center);
@@ -314,9 +320,16 @@ namespace TokensWidget
                         }
                         return size;
                     }
-                    if (icon != null) target.DrawImage(icon, pad, (size.Height - iconSz) / 2, iconSz, iconSz);
-                    int x0 = pad + iconSz + Px(8);
+                    int x0 = pad;
                     int top = (size.Height - lines.Count * rowH) / 2;
+                    if (time != null)
+                    {
+                        // El tiempo centrado en alto, y una raya fina que lo separa de los periodos.
+                        target.DrawString(time, fb, fgB, pad, (size.Height - fb.GetHeight(target)) / 2, fmt);
+                        using (var sp = new Pen(track, Math.Max(1, Px(1))))
+                            target.DrawLine(sp, pad + tw + sep / 2, top + Px(2), pad + tw + sep / 2, top + lines.Count * rowH - Px(2));
+                        x0 += tw + sep;
+                    }
                     var right = new StringFormat(fmt) { Alignment = StringAlignment.Far };
                     for (int i = 0; i < lines.Count; i++)
                     {
@@ -347,16 +360,6 @@ namespace TokensWidget
             if (level == "warn") return dark ? Color.FromArgb(0xFC, 0xE1, 0x00) : Color.FromArgb(0x9D, 0x5D, 0x00);
             if (level == "bad") return dark ? Color.FromArgb(0xFF, 0x99, 0xA4) : Color.FromArgb(0xC4, 0x2B, 0x1C);
             return fg;
-        }
-
-        Bitmap Logo(int size)
-        {
-            if (logo != null && logoSize == size) return logo;
-            if (logo != null) logo.Dispose();
-            logo = null;
-            logoSize = size;
-            try { using (var ic = new Icon(host.AppIcon, size, size)) logo = ic.ToBitmap(); } catch { }
-            return logo;
         }
 
         static GraphicsPath Round(Rectangle r, int radius)

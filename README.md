@@ -49,11 +49,12 @@ Funciones:
 Inspirado en [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor): en vez de la ventana flotante, una tira dentro de la barra de tareas, a la izquierda del área de notificación:
 
 ```
-[icono]  5h   ▬▬▬──  28%
-         Sem  ▬▬▬▬─  83%
+1h 20m │ 5h   ▬▬▬──  28%
+       │ Sem  ▬▬▬▬─  83%
 ```
 
-- Muestra el plan de 5 horas y el semanal, con el color del nivel. Sin permiso de plan, los tokens de hoy y de la semana.
+- A la izquierda, el tiempo que queda de la sesión de 5 horas (el mismo que "Plan 1h 20m" del widget; `~` si es estimado).
+- Muestra el plan de 5 horas y el semanal, con el color del nivel. Sin permiso de plan, los tokens de hoy y de la semana (sin tiempo de sesión).
 - **Pasar el mouse** abre el widget completo como tarjeta sobre la tira; se cierra al salir.
 - **Clic** la deja abierta hasta hacer clic afuera. **Clic derecho** abre el menú.
 - Sigue el modo claro u oscuro de la barra y su DPI.

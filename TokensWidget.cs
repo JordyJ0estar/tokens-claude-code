@@ -37,6 +37,7 @@ namespace TokensWidget
         public bool HasPlan;
         public string PlanError, PlanNote, Context, Footer, Mini, MiniPct, MiniLevel, Tray;
         public List<Line> Strip = new List<Line>(); // modo barra de tareas: hasta dos líneas cortas
+        public string StripTime; // modo barra de tareas: tiempo que queda de la sesión de 5 h (null sin plan)
         public bool PlanStale;
         public double BuildMs;
     }
@@ -523,6 +524,7 @@ namespace TokensWidget
                 v.MiniPct = v.Plan[0].Pct + (v.Plan.Count > 1 ? " · sem " + v.Plan[1].Pct : "");
                 v.MiniLevel = v.Plan[0].Level;
                 v.Tray = v.Mini + " " + v.MiniPct;
+                v.StripTime = v.Plan[0].Label;
                 var labels = new[] { "5h", "Sem" };
                 for (int i = 0; i < v.Plan.Count && i < 2; i++)
                     v.Strip.Add(new Line { Label = labels[i], Pct = v.Plan[i].Pct, Level = v.Plan[i].Level, Fill = v.Plan[i].Fill });
