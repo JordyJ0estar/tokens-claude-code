@@ -43,7 +43,7 @@ namespace TokensWidget
         public string Style = "moderno", Theme = "Turquesa", Font = "Consolas";
         public float FontSize = 9;
         public double Opacity = 0.9;
-        public bool Pinned = true, Minimized, Hidden;
+        public bool Pinned = true, Minimized, Hidden, Taskbar; // Taskbar: tira junto al reloj en vez de ventana flotante
         public readonly Dictionary<string, string> Colors = new Dictionary<string, string>();
         public List<string> Favorites = new List<string>();
         static readonly Regex Hex = new Regex("^#[0-9A-Fa-f]{6}$");
@@ -84,6 +84,7 @@ namespace TokensWidget
             if (Data.Get(d, "pinned") is bool) s.Pinned = (bool)d["pinned"];
             if (Data.Get(d, "minimized") is bool) s.Minimized = (bool)d["minimized"];
             if (Data.Get(d, "hidden") is bool) s.Hidden = (bool)d["hidden"];
+            if (Data.Get(d, "taskbar") is bool) s.Taskbar = (bool)d["taskbar"];
             var favs = Data.Get(d, "favorites") as object[];
             if (favs != null) s.Favorites = favs.OfType<string>().Where(IsHex).Select(h => h.ToUpperInvariant()).Distinct().Take(24).ToList();
             return s;
@@ -99,7 +100,7 @@ namespace TokensWidget
             var d = new Dictionary<string, object>
             {
                 { "style", Style }, { "theme", Theme }, { "font", Font }, { "fontSize", FontSize }, { "opacity", Opacity },
-                { "pinned", Pinned }, { "minimized", Minimized }, { "hidden", Hidden }, { "favorites", Favorites.ToArray() },
+                { "pinned", Pinned }, { "minimized", Minimized }, { "hidden", Hidden }, { "taskbar", Taskbar }, { "favorites", Favorites.ToArray() },
             };
             foreach (var kv in Colors) d[kv.Key] = kv.Value;
             Directory.CreateDirectory(Path.GetDirectoryName(file));

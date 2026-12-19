@@ -482,7 +482,7 @@ namespace TokensWidget
         FlatButton theme, font;
         Slider opacity;
         Label opacityText, rgb;
-        Toggle pinned, minimized, startup, account, plan;
+        Toggle taskbar, pinned, minimized, startup, account, plan;
         ColorWheel wheel;
         BrightBar bright;
         Swatch preview;
@@ -650,6 +650,9 @@ namespace TokensWidget
             // Ventana
             p = new List<Control>();
             Head(p, "Ventana");
+            taskbar = new Toggle(k);
+            taskbar.Changed += (s, e) => { if (!syncing) host.Change(x => x.Taskbar = taskbar.Checked); };
+            Row(p, "Mostrar en la barra de tareas", "Una tira junto al reloj con el plan de 5 horas y el semanal (o el uso de hoy). Al pasar el mouse muestra el widget; un clic lo deja abierto; clic derecho abre el menú.", taskbar, true, "taskbar barra reloj bandeja");
             pinned = new Toggle(k);
             pinned.Changed += (s, e) => { if (!syncing) host.Change(x => x.Pinned = pinned.Checked); };
             Row(p, "Fijar encima de otras ventanas", "El widget queda sobre las demás ventanas. Para ocultarlo en la bandeja hay que soltarlo.", pinned);
@@ -841,6 +844,7 @@ namespace TokensWidget
                 var c = Sk.Hex(cur);
                 rgb.Text = c.R + ", " + c.G + ", " + c.B;
                 if (favs.SetColors(s.Favorites) && content.Controls.Contains(favs)) Reflow();
+                taskbar.Checked = s.Taskbar;
                 pinned.Checked = s.Pinned;
                 minimized.Checked = s.Minimized;
                 startup.Checked = Startup.Enabled;

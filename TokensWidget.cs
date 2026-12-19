@@ -36,6 +36,8 @@ namespace TokensWidget
         public List<Line> Local = new List<Line>();
         public bool HasPlan;
         public string PlanError, PlanNote, Context, Footer, Mini, MiniPct, MiniLevel, Tray;
+        public List<Line> Strip = new List<Line>(); // modo barra de tareas: hasta dos líneas cortas
+        public string StripTime; // modo barra de tareas: tiempo que queda de la sesión de 5 h (null sin plan)
         public bool PlanStale;
         public double BuildMs;
     }
@@ -522,6 +524,10 @@ namespace TokensWidget
                 v.MiniPct = v.Plan[0].Pct + (v.Plan.Count > 1 ? " · sem " + v.Plan[1].Pct : "");
                 v.MiniLevel = v.Plan[0].Level;
                 v.Tray = v.Mini + " " + v.MiniPct;
+                v.StripTime = v.Plan[0].Label;
+                var labels = new[] { "5h", "Sem" };
+                for (int i = 0; i < v.Plan.Count && i < 2; i++)
+                    v.Strip.Add(new Line { Label = labels[i], Pct = v.Plan[i].Pct, Level = v.Plan[i].Level, Fill = v.Plan[i].Fill });
             }
             else
             {
@@ -529,6 +535,8 @@ namespace TokensWidget
                 v.MiniPct = v.Local[1].Pct;
                 v.MiniLevel = v.Local[1].Level;
                 v.Tray = "Hoy " + v.Local[1].Total + " · " + v.Local[1].Pct + " vs prom";
+                v.Strip.Add(new Line { Label = "Hoy", Pct = v.Local[1].Total, Level = v.Local[1].Level, Fill = v.Local[1].Fill });
+                v.Strip.Add(new Line { Label = "Sem", Pct = v.Local[2].Total, Level = v.Local[2].Level, Fill = v.Local[2].Fill });
             }
             v.BuildMs = sw.Elapsed.TotalMilliseconds;
             return v;
@@ -554,7 +562,7 @@ namespace TokensWidget
     }
 
     // Toda la ventana se dibuja a mano en un solo control: sin decenas de etiquetas ni layouts que recalcular.
-    class WidgetForm : Form
+    partial class WidgetForm : Form
     {
         const string AppName = "Tokens Claude Code";
         public readonly Settings Settings;
@@ -595,9 +603,16 @@ namespace TokensWidget
             menu.Items.Add("Actualizar", null, (s, e) => RefreshData(true));
             var pinItem = (ToolStripMenuItem)menu.Items.Add("Fijar encima de otras ventanas", null, (s, e) => Change(x => x.Pinned = !x.Pinned));
             var hideItem = menu.Items.Add("Ocultar en la bandeja", null, (s, e) => ToggleHidden());
+            var barItem = (ToolStripMenuItem)menu.Items.Add("Mostrar en la barra de tareas", null, (s, e) => Change(x => x.Taskbar = !x.Taskbar));
             menu.Items.Add("-");
             menu.Items.Add("Cerrar", null, (s, e) => Close());
-            menu.Opening += (s, e) => { pinItem.Checked = Settings.Pinned; hideItem.Text = Settings.Hidden ? "Mostrar widget" : "Ocultar en la bandeja"; };
+            menu.Opening += (s, e) =>
+            {
+                pinItem.Checked = Settings.Pinned;
+                hideItem.Text = Settings.Hidden ? "Mostrar widget" : "Ocultar en la bandeja";
+                barItem.Checked = Settings.Taskbar;
+                pinItem.Visible = hideItem.Visible = !Settings.Taskbar; // en la barra el widget es una tarjeta: no se fija ni se oculta
+            };
             tray.ContextMenuStrip = menu;
             ContextMenuStrip = menu;
             // Un clic siempre lo muestra y lo trae al frente (alternar ocultaba el widget si estaba tapado por otras ventanas).
@@ -609,6 +624,7 @@ namespace TokensWidget
             var wa = Screen.PrimaryScreen.WorkingArea;
             Location = new Point(wa.Right - Width - 16, wa.Bottom - Height - 16);
             placed = true;
+            SetupTaskbar(menu);
         }
 
         int Px(double v) { return (int)Math.Round(v * scale); }
@@ -619,7 +635,7 @@ namespace TokensWidget
             act(Settings);
             ApplyLook();
             Relayout();
-            Visible = !Settings.Hidden;
+            ApplyMode();
             saveTimer.Stop();
             saveTimer.Start();
             if (ajustes != null && !ajustes.IsDisposed) ajustes.Sync();
@@ -675,7 +691,7 @@ namespace TokensWidget
             }
             BackColor = look.Bg;
             if (Math.Abs(Opacity - Settings.Opacity) > 0.01) Opacity = Settings.Opacity;
-            if (TopMost != Settings.Pinned) TopMost = Settings.Pinned;
+            if (!Settings.Taskbar && TopMost != Settings.Pinned) TopMost = Settings.Pinned; // la tarjeta de la barra maneja su propio "encima"
         }
 
         static Icon LoadIcon()
@@ -721,6 +737,7 @@ namespace TokensWidget
         // Muestra el widget y lo trae al frente aunque no esté fijado (al abrirlo de nuevo).
         public void ShowFront()
         {
+            if (Settings.Taskbar) { ShowCard(true); return; }
             if (Settings.Hidden) Change(s => s.Hidden = false);
             Visible = true;
             TopMost = true;
@@ -740,6 +757,7 @@ namespace TokensWidget
             }
             var trayText = AppName + "\n" + view.Tray;
             tray.Text = trayText.Substring(0, Math.Min(63, trayText.Length));
+            if (strip != null) strip.SetView(view);
             Invalidate();
         }
 
@@ -773,10 +791,12 @@ namespace TokensWidget
             int y = Px(8);
 
             // Cabecera: título o resumen (minimizado) y los íconos fijar / minimizar / ocultar / ajustes.
-            string[] glyphs = { "\uE718", Settings.Minimized ? "\uE923" : "\uE921", "\uE70D", "\uE713" };
-            string[] actions = { "pin", "min", "hide", "gear" };
+            // Como tarjeta de la barra de tareas solo queda Ajustes y nunca se muestra minimizado.
+            bool mini = Settings.Minimized && !CardMode;
+            string[] glyphs = CardMode ? new[] { "\uE713" } : new[] { "\uE718", Settings.Minimized ? "\uE923" : "\uE921", "\uE70D", "\uE713" };
+            string[] actions = CardMode ? new[] { "gear" } : new[] { "pin", "min", "hide", "gear" };
             int iconsW = glyphs.Length * iconW;
-            if (Settings.Minimized)
+            if (mini)
             {
                 int miniTextW = TextRenderer.MeasureText(view.Mini + "  ", fb).Width;
                 width = pad + miniTextW + TextRenderer.MeasureText(view.MiniPct, fb).Width + gap + iconsW + pad;
@@ -786,11 +806,11 @@ namespace TokensWidget
                 var r = new Rectangle(width - pad - (glyphs.Length - i) * iconW, y, iconW, lineH + Px(4));
                 hits.Add(Tuple.Create(r, actions[i]));
                 if (g == null) continue;
-                bool lit = i == 0 && Settings.Pinned;
+                bool lit = actions[i] == "pin" && Settings.Pinned;
                 if (lit) TextRenderer.DrawText(g, "", icon, r, look.Accent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); // relleno del pin: fijado se ve lleno
                 TextRenderer.DrawText(g, glyphs[i], icon, r, lit ? look.Accent : look.Dim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
-            if (Settings.Minimized)
+            if (mini)
             {
                 if (g != null)
                 {
@@ -895,6 +915,7 @@ namespace TokensWidget
                 else if (hit.Item2 == "gear") ShowAjustes();
                 return;
             }
+            if (CardMode) return; // la tarjeta se ubica sola junto a la tira
             Native.ReleaseCapture();
             Native.SendMessage(Handle, 0xA1, 2, 0); // arrastre nativo
         }
@@ -913,6 +934,7 @@ namespace TokensWidget
         {
             if (saveTimer.Enabled) SaveNow();
             if (ajustes != null && !ajustes.IsDisposed) ajustes.Close();
+            if (strip != null) strip.Disable();
             tray.Visible = false;
             tray.Dispose();
             base.OnFormClosed(e);
@@ -1029,7 +1051,8 @@ namespace TokensWidget
                 {
                     if (!form.IsDisposed) form.BeginInvoke(new Action(form.ShowFront));
                 }, null, -1, false);
-                if (settings.Hidden) Application.Run(new HiddenStart(form));
+                // En la barra de tareas el widget solo aparece como tarjeta de la tira.
+                if (settings.Hidden || (settings.Taskbar && benchFile == null)) Application.Run(new HiddenStart(form));
                 else Application.Run(form);
             }
         }
